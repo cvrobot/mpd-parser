@@ -171,6 +171,12 @@ export const inheritBaseUrls =
     const repBaseUrls = buildBaseUrls(adaptationSetBaseUrls, repBaseUrlElements);
     const attributes = merge(adaptationSetAttributes, parseAttributes(representation));
     const representationSegmentInfo = getSegmentInformation(representation);
+    const protection = generateKeySystemInformation(findChildren(representation, 'ContentProtection'));
+
+    if (Object.keys(protection).length) {
+      // Override only matching key systems, without mutating the parent or siblings.
+      attributes.contentProtection = Object.assign({}, attributes.contentProtection, protection);
+    }
 
     return repBaseUrls.map(baseUrl => {
       return {
@@ -189,7 +195,7 @@ export const inheritBaseUrls =
  * @return {Object}
  *        Object containing pssh data by key system
  */
-const generateKeySystemInformation = (contentProtectionNodes) => {
+function generateKeySystemInformation(contentProtectionNodes) {
   return contentProtectionNodes.reduce((acc, node) => {
     const attributes = parseAttributes(node);
 
@@ -216,7 +222,7 @@ const generateKeySystemInformation = (contentProtectionNodes) => {
 
     return acc;
   }, {});
-};
+}
 
 /**
  * Tranforms a series of content protection nodes to

@@ -555,6 +555,40 @@ QUnit.test('needs at least one Period', function(assert) {
   );
 });
 
+QUnit.test('Representation ContentProtection is scoped to its own track', function(assert) {
+  // https://bitmovin.com/demos/drm
+  const widevine = 'urn:uuid:edef8ba9-79d6-4ace-a3c8-27dcd51d21ed';
+  const mp4 = 'urn:mpeg:dash:mp4protection:2011';
+  const actual = inheritAttributes(stringToMpdXml(`
+    <MPD mediaPresentationDuration="PT30S" xmlns:cenc="urn:mpeg:cenc:2013">
+      <Period>
+        <AdaptationSet mimeType="video/mp4">
+          <Representation id="protected">
+            <ContentProtection schemeIdUri="${widevine}"><cenc:pssh>AQID</cenc:pssh></ContentProtection>
+          </Representation>
+          <Representation id="clear"/>
+        </AdaptationSet>
+        <AdaptationSet mimeType="audio/mp4">
+          <ContentProtection schemeIdUri="${mp4}" value="cenc"/>
+          <ContentProtection schemeIdUri="${widevine}"><cenc:pssh>BAUG</cenc:pssh></ContentProtection>
+          <Representation id="override">
+            <ContentProtection schemeIdUri="${widevine}"><cenc:pssh>AQID</cenc:pssh></ContentProtection>
+          </Representation>
+          <Representation id="inherited"/>
+        </AdaptationSet>
+      </Period>
+    </MPD>
+  `));
+  const [video, clear, override, inherited] = actual.representationInfo.map(info => info.attributes.contentProtection);
+  const system = 'com.widevine.alpha';
+
+  assert.deepEqual(video[system].pssh, new Uint8Array([1, 2, 3]));
+  assert.strictEqual(clear, undefined);
+  assert.equal(override.mp4protection.attributes.value, 'cenc');
+  assert.deepEqual(override[system].pssh, new Uint8Array([1, 2, 3]));
+  assert.deepEqual(inherited[system].pssh, new Uint8Array([4, 5, 6]));
+});
+
 QUnit.test('end to end - basic', function(assert) {
   const NOW = Date.now();
 
